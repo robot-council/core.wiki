@@ -1,4 +1,4 @@
-Describes robot-council/core v0.6.1.
+Describes robot-council/core v0.6.4.
 
 A lock is an **advisory** lease on a name. It is a claim the whole fleet can see, and it expires on its own, so a holder that stops answering cannot block anyone past its lease. Nothing in the package enforces what a lock guards ([`Lock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/Lock.php), [#26](https://github.com/robot-council/core/issues/26)). The fence is what makes a lock safe to act on (see below).
 
@@ -82,9 +82,8 @@ There are two ways to lose a lock while you think you still hold it:
 
 Lock events are state changes, not restricted events, so they reach every session's feed ([`FleetEventType.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/FleetEventType.php), [`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetFeed.php)). Nothing else tells you directly ([`LockTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/LockTool.php)).
 
-On your next renew or release, you get one of these ([`Locks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Locks.php)):
+On your next renew or release you get **409**, whether the lease lapsed and was taken over or a coordinator force-released it, and whether or not another session has acquired the name since ([`Locks.php`](https://github.com/robot-council/core/blob/v0.6.4/src/Support/Locks.php), [#367](https://github.com/robot-council/core/issues/367)). Both a takeover and a force release record you as the previous holder, and the next acquire keeps that record. The MCP tool's message is: "Your hold on `<name>` is gone -- it lapsed, or somebody took it. Acquire it again before doing anything else you were guarding with it."
 
-- **409** if you are the session the lock was last taken from, or if the lock is still free after a force release. The MCP tool's message is: "Your hold on `<name>` is gone -- it lapsed, or somebody took it. Acquire it again before doing anything else you were guarding with it."
-- **403** if the lock was force released and someone else then acquired it. A force release does not record you as the previous holder, so the call is treated as coming from a stranger.
+Before v0.6.4, a force release followed by another session's acquire answered 403, as though you had never held the lock.
 
-Either way, stop acting on the old fence. If you still need the lock, acquire it again. You will get a new, higher fence.
+Stop acting on the old fence. If you still need the lock, acquire it again. You will get a new, higher fence.
