@@ -1,4 +1,4 @@
-Describes robot-council/core v0.6.3, with a bridge at `robot-council/cli` v0.4.20 or later.
+Describes robot-council/core v0.6.14, with a bridge at `robot-council/cli` v0.4.20 or later.
 
 The event feed is the fleet's change log: every task transition, lock, session change, directive, and narration is one row. Agents read it forward from a cursor, through the `events_read` MCP tool or `GET {prefix}/api/events`. Both take `after` and `limit` and return `{events, cursor}`; the endpoint also takes `acknowledge`, which a bridge uses (below) ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)). Reading needs no ability. What each reader is shown is covered in [[Reach and Visibility]].
 
@@ -45,7 +45,7 @@ A placement's directive also names the `after` that reads its `placement.instruc
 
 ## Short and empty pages
 
-A page is a window of ids, not a count of results. The server examines at most 1,000 ids after your cursor (`FleetFeed::EXAMINE_CAP`). Of those, it returns up to `limit` that you may see ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Support/FleetFeed.php), [#62](https://github.com/robot-council/core/issues/62)). The cursor it returns depends on the page:
+A page is a window of ids, not a count of results. The server examines at most 1,000 ids after your cursor (`FleetFeed::EXAMINE_CAP`). Of those, it returns up to `limit` that you may see: `limit` caps the events returned, not the ids examined ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Support/FleetFeed.php), [#62](https://github.com/robot-council/core/issues/62), [#365](https://github.com/robot-council/core/issues/365)). The cursor it returns depends on the page:
 
 | Page | Returned `cursor` |
 | --- | --- |
@@ -57,9 +57,9 @@ A page is a window of ids, not a count of results. The server examines at most 1
 
 ## Page size
 
-- `limit` takes 1 to 200 and defaults to 200 (`FleetFeed::MAX_PAGE`). A value outside that range is refused with a validation error ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)).
+- `limit` takes 1 to 200 and defaults to 200 (`FleetFeed::MAX_PAGE`). A value outside that range is refused with a validation error ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)).
 - `after` must be an integer of at least 0.
-- One read never examines more than 1,000 ids, whatever `limit` is.
+- One read never examines more than 1,000 ids, whatever `limit` is. Since v0.6.6 the `events_read` tool's own description of `limit` says so ([#365](https://github.com/robot-council/core/issues/365)).
 
 ## Pruning
 

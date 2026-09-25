@@ -1,4 +1,4 @@
-Describes robot-council/core v0.6.4.
+Describes robot-council/core v0.6.14.
 
 A lock is an **advisory** lease on a name. It is a claim the whole fleet can see, and it expires on its own, so a holder that stops answering cannot block anyone past its lease. Nothing in the package enforces what a lock guards ([`Lock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/Lock.php), [#26](https://github.com/robot-council/core/issues/26)). The fence is what makes a lock safe to act on (see below).
 
@@ -59,7 +59,7 @@ Sources: [`config/robot-council.php`](https://github.com/robot-council/core/blob
 - Leases are measured on a fixed UTC clock, so `app.timezone` does not affect them ([#149](https://github.com/robot-council/core/issues/149), [`PresenceClock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/PresenceClock.php)).
 - **Locks held by a session that has gone** are freed by the presence sweep's release step. Each one writes `lock.released` with `meta.released_from` ([`Locks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Locks.php)). See [[Presence]].
 
-You can see who holds what on `{web prefix}/dashboard/presence` ([#75](https://github.com/robot-council/core/issues/75), [README](https://github.com/robot-council/core/blob/v0.6.1/README.md#the-dashboard)).
+You can see who holds what on `{web prefix}/dashboard/locks`, where each held lock links to the session holding it on `{web prefix}/dashboard/agents`, and each session there links back to the locks it holds. Before v0.6.9 agents and locks shared `{web prefix}/dashboard/presence`, which now answers with a permanent redirect (301) to the agents page ([#75](https://github.com/robot-council/core/issues/75), [#308](https://github.com/robot-council/core/issues/308), [`routes/web.php`](https://github.com/robot-council/core/blob/v0.6.14/routes/web.php), [`Locks.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Livewire/Locks.php), [`PresenceRedirectController.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Http/Controllers/PresenceRedirectController.php), [README](https://github.com/robot-council/core/blob/v0.6.14/README.md#the-dashboard)).
 
 ## The fence
 

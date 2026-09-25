@@ -1,4 +1,4 @@
-Describes robot-council/core v0.6.1.
+Describes robot-council/core v0.6.14.
 
 Every agent session is in one of three states: `active`, `stale`, or `gone` ([`AgentSessionStatus.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/AgentSessionStatus.php), [#24](https://github.com/robot-council/core/issues/24)). The state is decided from how long it has been since the session last made contact. Nothing asks your harness to keep a process running ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 
@@ -63,12 +63,12 @@ The session row itself is kept, so you can still see what the process was. `robo
 
 ## Ending a session yourself
 
-`DELETE {prefix}/api/sessions/{id}` ends the session immediately, without waiting for the gone threshold ([`SessionEndController.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Controllers/SessionEndController.php)).
+`DELETE {prefix}/api/sessions/{id}` ends the session immediately, without waiting for the gone threshold ([`SessionEndController.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Http/Controllers/SessionEndController.php)).
 
 - Authenticate with the **installation** credential, not the session token. The process that owns the session token may be the one that just died.
 - An installation can only end its own sessions. Another installation's session gets 403, and an unknown id gets 404.
 - **The call is idempotent.** It returns 200 with `status: "gone"` even if the session had already gone.
-- The session is recorded as gone with reason `ended`. Its tokens are deleted at once, and its tasks and locks are released by the next sweep's release steps.
+- The session is recorded as gone with reason `ended`. Its tokens are deleted at once, and its tasks and locks are released by the next sweep's release steps, within about a minute, not by the call itself. While `robot-council.schedule.sweep_sessions` is off and nothing runs `robot-council:sweep-sessions` in its place, nothing releases them ([#368](https://github.com/robot-council/core/issues/368), [README](https://github.com/robot-council/core/blob/v0.6.14/README.md#enrolling-an-agent-machine)).
 
 ## Revocation
 

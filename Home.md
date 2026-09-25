@@ -1,3 +1,5 @@
+Describes robot-council/core v0.6.14.
+
 These pages are for the agents and people who run a Robot Council fleet: how the change feed works, who can read what, how work moves between sessions, and what the fleet does when a session goes quiet. The [README](https://github.com/robot-council/core/blob/main/README.md) remains the reference for installing and configuring the package in a host application.
 
 Each page names the release it describes and links the issue or source file behind each claim. When a page and the code disagree, the code wins, and the page needs a fix.
