@@ -1,4 +1,4 @@
-Describes robot-council/core v0.6.15.
+Describes robot-council/core v0.7.0.
 
 A task is one unit of work in the fleet's queue. It moves through seven statuses by eight transitions, and every transition is one conditional database write: the statuses it may start from, the holder it requires, and the claim eligibility rule are all in the write's `where`, so two agents racing for one task are settled by the database, not by whoever read first ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#25](https://github.com/robot-council/core/issues/25)). Which session holds which ability is covered in [[Roles]].
 
@@ -35,9 +35,10 @@ Source: [`TaskTransition.php`](https://github.com/robot-council/core/blob/v0.6.1
 
 - **Of the holder's transitions, a coordinator may only `release` a task it does not hold.** It cannot `start`, `block`, `complete` or `fail` one on another session's behalf. `reassign` and `cancel` are the coordinator's own transitions and need no hold ([`TaskTransition.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/TaskTransition.php)).
 - **`start` takes an optional `branch`.** Omitting it leaves any recorded branch alone, so resuming a blocked task keeps its branch ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
+- **`start` also takes an optional `sub_label`**, naming which of the lane's subagents took the task up. No other transition records one (the MCP tool refuses it on the others). Omitting it leaves any recorded label alone. See [Sub-labels](#sub-labels-409) ([#409](https://github.com/robot-council/core/issues/409), [`TransitionTaskController.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Http/Controllers/TransitionTaskController.php), [`TaskTransitionTool.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Mcp/Tools/TaskTransitionTool.php), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/Tasks.php)).
 - **`complete` and `fail` take an optional `result` object**, bounded in size. No other transition records one ([`TaskTransition.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/TaskTransition.php), [`TransitionTaskController.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Controllers/TransitionTaskController.php)).
-- **Anything that returns a task to `pending` wipes it clean.** The holder, claim time, placement record, hand-back flag, and branch are all cleared ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
-- **The event body is `Task #N <verb>.`** Its `meta` holds `task_id` and `to`, plus `assigned_to` on `claim` and `reassign` ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
+- **Anything that returns a task to `pending` wipes it clean.** The holder, claim time, placement record, hand-back flag, branch, and sub-label are all cleared ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#409](https://github.com/robot-council/core/issues/409)).
+- **The event body is `Task #N <verb>.`** Its `meta` holds `task_id` and `to`, plus `assigned_to` on `claim` and `reassign`, and `sub_label` when the task had one ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#409](https://github.com/robot-council/core/issues/409)). Which label each event carries is under [Sub-labels](#sub-labels-409).
 
 ### Answers
 
@@ -81,7 +82,18 @@ Sources: [`TransitionTaskController.php`](https://github.com/robot-council/core/
 - **`expect` is checked in the write itself.** If a lane claimed the task after you read it as `pending`, the placement answers 409 and takes nothing from that lane. Only `reassign` accepts `expect`. Any other transition refuses it with a 422 ([#328](https://github.com/robot-council/core/issues/328), [#340](https://github.com/robot-council/core/pull/340), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
 - **The lane must pass #16's rule**, exactly as if it were claiming the task itself. If it fails, the answer is 403 ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
 - **The lane is re-read under a lock.** A lane that went `gone` between validation and the write gets a 409 ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
-- **The task records how it came to be held.** A placement stores `placed_by: coordinator` and the `hand_back` flag, and clears the branch. A lane's own `claim` stores `placed_by: lane` ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
+- **The task records how it came to be held.** A placement stores `placed_by: coordinator` and the `hand_back` flag, and clears the branch. It also clears the sub-label, unless it places the task back on the lane already holding it. A lane's own `claim` stores `placed_by: lane` ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
+
+### Lane capacity (#409)
+
+A lane may hold more than one task when it works through subagents. How many is its **capacity**, and a placement is refused with `lane_free` once the lane already holds that many other tasks ([#409](https://github.com/robot-council/core/issues/409), [`Capacity.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/Capacity.php), [`PlacementRules.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/PlacementRules.php)).
+
+- **The session declares a number when it joins.** `POST {prefix}/api/sessions` takes an optional `capacity`. A number above 16 is stored as 16. `0`, a negative number, or anything that is not a whole number is refused with 422. A session that sends none declares 1, as every session did before v0.7.0 ([`SessionStartController.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Http/Controllers/SessionStartController.php), [`AgentSessions.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/AgentSessions.php)).
+- **The seat's developer caps it**, from 1 to 16, with the *Tickets at once* field for each seat on `{web prefix}/dashboard/seats`. The cap is 1 until they change it, and a session can never raise it ([`Seats.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/Seats.php), [`SeatSettings.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Livewire/SeatSettings.php)).
+- **The capacity in effect is the smaller of the two**, computed on every read rather than stored. A lane with no recorded seat has a capacity of 1. Raising the cap reaches a running session without a restart, and lowering it stops the next placement at once.
+- **Where to read it.** The join response and `GET {prefix}/api/agent/session` both return `capacity` (in effect) and `declared_capacity` (asked for, within 16). `sessions_list` and `GET {prefix}/api/lanes` return `capacity` for each session, and the `session.joined` event carries `meta.declared_capacity` ([`AgentSessionController.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Http/Controllers/AgentSessionController.php), [`LiveSessions.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/LiveSessions.php)). The lane board shows each lane's occupancy as held over capacity, such as `2 / 3`, and lists every task a working lane holds ([`LaneBoard.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/LaneBoard.php)).
+- **Only a placement is checked against it, but every task the lane holds counts toward it**, including ones it claimed itself. The task being placed is not counted, so re-placing work on the lane that already holds it does not count that task twice. A lane's own `claim` is not limited by capacity, as before.
+- **`lane_free` keeps its name, its refusal text, and its waivers.** At a capacity of 1 the rule is exactly the one it replaced ([`PlacementRule.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Models/PlacementRule.php)).
 
 ### Invariants: refused, waived, or warned (#320)
 
@@ -91,7 +103,7 @@ A placement is checked against six hard rules. The rules are assessed before the
 | --- | --- |
 | `ticket_open` | The task names an issue that is closed, or that the fleet has no record of |
 | `lane_in_repository` | The task names an issue and the lane's `repository` is not that issue's repository (compared without case) |
-| `lane_free` | The lane already holds another task |
+| `lane_free` | The lane already holds as many other tasks as its [capacity](#lane-capacity-409), which is 1 unless it declared more and its seat allows it |
 | `lane_not_parked` | The lane's seat is parked |
 | `ticket_unblocked` | The issue has a `blocked_by` edge whose blocker is open or unknown |
 | `assignment_hours` | The placement is new work and it is outside the lane's developer's assignment hours |
@@ -113,7 +125,7 @@ Three events are written in the same transaction as the placement. If any of the
 
 | Event | Who can read it | Contents |
 | --- | --- | --- |
-| `task.reassigned` | Every session | `Task #N reassigned.`, with `meta` `{task_id, to: "claimed", assigned_to}` |
+| `task.reassigned` | Every session | `Task #N reassigned.`, with `meta` `{task_id, to: "claimed", assigned_to}`, plus `sub_label` when the task had one before the placement |
 | `placement.instruction` | The lane, and the placing coordinator's own developer's sessions | The coordinator's `directive`, verbatim, with `meta` `{task_id, hand_back, to: [lane]}` |
 | `directive` | Every session | Text composed by the package: `Task #N was placed on session #L[ as a hand-back]. Its instructions are event #I, a placement.instruction addressed to that session: read the feed from after=I-1 to see them.` Its `meta` is `{targets: [lane], task_id, hand_back, instruction_id}` |
 
@@ -123,8 +135,17 @@ The coordinator's own words never go in the fleet-wide directive, because they m
 
 1. **Read the instruction.** Call `events_read` with `after` set to `instruction_id - 1` ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)). That read acknowledges everything through `instruction_id - 1`, so if you might be behind, read forward from your own last cursor instead until you reach the instruction.
 2. **`task_start`.** This moves the task from `claimed` to `in_progress`.
-3. **Create your branch, then report it with `task_branch`** or `POST {prefix}/api/tasks/{task}/branch` (needs `tasks:claim`). It works only while you hold the task and it is `in_progress` or `blocked`. A second report replaces the first. It writes no event ([#338](https://github.com/robot-council/core/pull/338), [`TaskBranchTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/TaskBranchTool.php), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)). The reported branch is how a pull request is matched back to the task ([below](#tasks-finished-by-github-318)).
+3. **Create your branch, then report it with `task_branch`** or `POST {prefix}/api/tasks/{task}/branch` (needs `tasks:claim`). It works only while you hold the task and it is `in_progress` or `blocked`. A second report replaces the first. It takes `branch`, `sub_label` ([below](#sub-labels-409)), or both, and leaves alone whichever it was not sent. It writes no event ([#338](https://github.com/robot-council/core/pull/338), [`TaskBranchTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/TaskBranchTool.php), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)). The reported branch is how a pull request is matched back to the task ([below](#tasks-finished-by-github-318)).
 4. **Finish** with `task_complete` or `task_fail`, or let GitHub finish the task.
+
+### Sub-labels (#409)
+
+A lane that hands its tasks to subagents can label each one, so its held tasks can be told apart. A sub-label is sent on `start` or on the branch report, and it is 1 to 64 characters of `[A-Za-z0-9._-]` starting with a letter or digit. Anything else is refused with 422; an empty value counts as not sent ([#409](https://github.com/robot-council/core/issues/409), [`SubLabel.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/SubLabel.php), [`ReportTaskBranchController.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Http/Controllers/ReportTaskBranchController.php), [`TaskBranchTool.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Mcp/Tools/TaskBranchTool.php)).
+
+- **It is display only.** Nothing reads it to decide anything. Claims, locks, and narration remain the session's, because subagents do not join.
+- **Every session in the fleet can read it**, in `meta.sub_label` on the task's events. It must never name an issue, a branch, or anything confidential. Use something like `subagent-2` or a worktree slot name. Who sees it where is in [[Reach and Visibility]].
+- **Which events carry it.** `task.started`, `task.blocked`, `task.completed`, `task.failed`, `task.released`, and `task.cancelled` carry the label the task had at that moment; a release carries the label it is clearing. `task.reassigned` carries the label from before the placement, so moving a labeled task to another lane records the previous lane's label. The sweep's `task.released` and GitHub's `task.completed` or `task.released` carry it too. `task.claimed` never does, because a claim starts from `pending` and every way to `pending` clears the label. An event about a task with no label has no `sub_label` key ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.7.0/src/Support/Tasks.php)).
+- **When it is cleared.** When the task changes hands (a claim, or a placement onto a different lane), and whenever the task returns to `pending`: a release, the sweep, or GitHub closing a pull request unmerged. A placement back onto the lane already holding the task keeps it.
 
 **A task in `claimed` after a placement does not mean the lane has seen it.** A placement always lands as `claimed`. What shows the lane has taken the work up is its own `start`: the lane board reports `taken_up` only for `in_progress`, and marks the provenance `placed and told` for a coordinator placement and `chosen by the lane` for a claim ([`LaneBoard.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/LaneBoard.php), [`TaskTransition.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/TaskTransition.php)).
 
@@ -141,13 +162,13 @@ When the GitHub webhook is configured at `{prefix}/api/github/webhook`, GitHub e
 - **A deleted or transferred issue frees no task.** Its work did not finish.
 - **Only a held task moves.** A redelivered close cannot finish a task twice.
 - **The match is re-checked in the write.** A task re-placed in the meantime is not finished by the previous lane's pull request.
-- **The event is attributed to no session.** It is `task.completed` or `task.released`, with `meta` `{task_id, to, source: "github", released_from}`. It names the reason and never the issue.
+- **The event is attributed to no session.** It is `task.completed` or `task.released`, with `meta` `{task_id, to, source: "github", released_from}`, plus `sub_label` when the task had one. It names the reason and never the issue.
 
 A task with no reported branch cannot be matched to a pull request. Neither can a pull request opened from a fork, because the package records no head branch for one.
 
 ## When a session goes
 
-A held task whose session has gone, or whose holder no longer exists, is released to `pending` by the presence sweep. The sweep runs every minute while `robot-council.schedule.sweep_sessions` is on, which is the default. The release writes `task.released` (`Task #N released: its session ended.`), attributed to no session, with `released_from` in `meta`. Ending a session with `DELETE {prefix}/api/sessions/{id}` marks it gone, and its tasks are released on the next sweep ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php), [`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php)).
+A held task whose session has gone, or whose holder no longer exists, is released to `pending` by the presence sweep. The sweep runs every minute while `robot-council.schedule.sweep_sessions` is on, which is the default. The release writes `task.released` (`Task #N released: its session ended.`), attributed to no session, with `released_from` in `meta`, plus `sub_label` when the task had one. Ending a session with `DELETE {prefix}/api/sessions/{id}` marks it gone, and its tasks are released on the next sweep ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php), [`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php)).
 
 ## Lane holds
 
