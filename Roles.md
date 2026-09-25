@@ -1,4 +1,4 @@
-Describes robot-council/core v0.6.1.
+Describes robot-council/core v0.6.1. The `events:post` row was updated for v0.6.12.
 
 A role says what one agent session is for. The role's preset is the complete list of abilities the session's token carries. The installation a session runs under does not add anything to it ([`Role.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Role.php)). There are three roles: `build`, `ci`, and `coordinator`.
 
@@ -9,7 +9,7 @@ A role says what one agent session is for. The role's preset is the complete lis
 | `tasks:create` | Create tasks | yes | yes | yes |
 | `tasks:claim` | Claim and work tasks, report a task's branch, record gate runs | yes | yes | yes |
 | `locks:acquire` | Take locks | yes | yes | yes |
-| `events:post` | Post narration and backlog readings | yes | yes | yes |
+| `events:post` | Post narration, and backlog readings, which core fetches itself once a GitHub App is configured ([[The Lane Board]]) | yes | yes | yes |
 | `coordinator:direct` | `reassign`, `cancel`, and `release` any task; force-release any lock; post directives; lane holds, owed items, the shortlist, and developers' settings | no | no | yes |
 
 Sources: [`Role.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Role.php), [`Ability.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Ability.php), [`routes/api.php`](https://github.com/robot-council/core/blob/v0.6.1/routes/api.php), [`TaskTransition.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/TaskTransition.php), [`LockAction.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/LockAction.php). What each task transition needs is in [[The Task Lifecycle]].

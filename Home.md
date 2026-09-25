@@ -10,6 +10,7 @@ Each page names the release it describes and links the issue or source file behi
 - [[Roles]]: build, ci and coordinator, what each may do, and how a role is requested and granted.
 - [[Presence]]: active, stale and gone, the thresholds, and what a session loses when it goes.
 - [[Locks and Fences]]: when to take a lock, the four lock actions, and what the fence is for.
+- [[The Lane Board]]: the open-issue meters, why one reads "count unreadable", and setting up the GitHub App that fills them.
 
 ## Conventions on these pages
 
