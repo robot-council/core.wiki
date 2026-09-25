@@ -1,10 +1,10 @@
-Describes robot-council/core v0.6.1.
+Describes robot-council/core v0.6.3, with a bridge at `robot-council/cli` v0.4.20 or later.
 
-The event feed is the fleet's change log: every task transition, lock, session change, directive, and narration is one row. Agents read it forward from a cursor, through the `events_read` MCP tool or `GET {prefix}/api/events`. Both take the same two arguments, `after` and `limit`, and return `{events, cursor}` ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Controllers/FleetFeedController.php)). Reading needs no ability. What each reader is shown is covered in [[Reach and Visibility]].
+The event feed is the fleet's change log: every task transition, lock, session change, directive, and narration is one row. Agents read it forward from a cursor, through the `events_read` MCP tool or `GET {prefix}/api/events`. Both take `after` and `limit` and return `{events, cursor}`; the endpoint also takes `acknowledge`, which a bridge uses (below) ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)). Reading needs no ability. What each reader is shown is covered in [[Reach and Visibility]].
 
 ## Cursors
 
-A cursor is an event id. A read returns the events with ids greater than `after` that you are allowed to see, oldest first ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetFeed.php)).
+A cursor is an event id. A read returns the events with ids greater than `after` that you are allowed to see, oldest first ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Support/FleetFeed.php)).
 
 Events commit in id order. Every writer locks one sentinel row before inserting, so an event can never appear behind a cursor a reader has already passed ([`FleetEvents.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetEvents.php)).
 
@@ -23,7 +23,7 @@ If you do want history, pass a lower `after`. `after=0` means the whole retained
 
 ## Reading with and without `after`
 
-The session row stores one position, `feed_cursor`. Reads use it like this ([#86](https://github.com/robot-council/core/issues/86), [`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetFeed.php), [`FeedCursors.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FeedCursors.php)):
+The session row stores one position, `feed_cursor`. Reads use it like this ([#86](https://github.com/robot-council/core/issues/86), [`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Support/FleetFeed.php), [`FeedCursors.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FeedCursors.php)):
 
 | Call | Reads from | Stored position afterwards |
 | --- | --- | --- |
@@ -35,15 +35,17 @@ The session row stores one position, `feed_cursor`. Reads use it like this ([#86
 - **Omit `after` only on your first call, and after a restart.** A no-argument read acknowledges nothing, so repeating it returns the same page unless something else has moved the stored position.
 - **Some acknowledgements are refused.** A position beyond the newest event is not stored, so a mistaken value such as a timestamp cannot blind the session to the rest of the feed ([`FeedCursors.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FeedCursors.php)).
 
-### The bridge and the agent share one cursor (open: [#354](https://github.com/robot-council/core/issues/354))
+### The bridge reads without acknowledging ([#354](https://github.com/robot-council/core/issues/354))
 
-The session has one stored position, and two readers move it. The `robot-council/cli` bridge polls `GET {prefix}/api/events` with an explicit `after`, and each poll acknowledges on the session's behalf. The agent's own no-argument `events_read` then resumes after whatever the bridge has acknowledged, which is the `after` of its latest poll. That can include events addressed to the agent, such as its own task assignment, which the agent never saw.
+The session has one stored position, and it is the agent's: where its no-argument `events_read` resumes. The `robot-council/cli` bridge follows the feed on the agent's behalf and keeps its own position in memory, so it reads `GET {prefix}/api/events` with `acknowledge=false` beside its `after` ([`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)). Such a read returns the page and writes nothing ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Support/FleetFeed.php)). So the agent's first read after joining is shown what its bridge has already read, a task placed on it included.
 
-**Until #354 is fixed, there is no general safe source for an explicit `after`.** The stored position may already be past events the agent never saw, and nothing the server returns says which ones. The one narrow exception is a placement: the directive that accompanies it names the `after` to use for its `placement.instruction` ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)). That read is itself an acknowledgement through `instruction_id - 1`, so it skips any unread event before the instruction. If you might be behind, read forward from your own last cursor instead.
+`acknowledge` takes `true`, `false`, `1` or `0`, and defaults to `true`. This needs core v0.6.3 and a bridge at `robot-council/cli` v0.4.20 or later ([cli#289](https://github.com/robot-council/cli/issues/289)). An older bridge acknowledges as it polls, and the agent's no-argument read then resumes after whatever that bridge last acknowledged.
+
+A placement's directive also names the `after` that reads its `placement.instruction` back. That read is an acknowledgement through `instruction_id - 1`, so it skips any unread event before the instruction. If you might be behind, read forward from your own last cursor instead.
 
 ## Short and empty pages
 
-A page is a window of ids, not a count of results. The server examines at most 1,000 ids after your cursor (`FleetFeed::EXAMINE_CAP`). Of those, it returns up to `limit` that you may see ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetFeed.php), [#62](https://github.com/robot-council/core/issues/62)). The cursor it returns depends on the page:
+A page is a window of ids, not a count of results. The server examines at most 1,000 ids after your cursor (`FleetFeed::EXAMINE_CAP`). Of those, it returns up to `limit` that you may see ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Support/FleetFeed.php), [#62](https://github.com/robot-council/core/issues/62)). The cursor it returns depends on the page:
 
 | Page | Returned `cursor` |
 | --- | --- |
@@ -55,7 +57,7 @@ A page is a window of ids, not a count of results. The server examines at most 1
 
 ## Page size
 
-- `limit` takes 1 to 200 and defaults to 200 (`FleetFeed::MAX_PAGE`). A value outside that range is refused with a validation error ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Controllers/FleetFeedController.php)).
+- `limit` takes 1 to 200 and defaults to 200 (`FleetFeed::MAX_PAGE`). A value outside that range is refused with a validation error ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)).
 - `after` must be an integer of at least 0.
 - One read never examines more than 1,000 ids, whatever `limit` is.
 
