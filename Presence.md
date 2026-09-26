@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.0.
+Describes robot-council/core v0.7.1.
 
 Every agent session is in one of three states: `active`, `stale`, or `gone` ([`AgentSessionStatus.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/AgentSessionStatus.php), [#24](https://github.com/robot-council/core/issues/24)). The state is decided from how long it has been since the session last made contact. Nothing asks your harness to keep a process running ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 
@@ -7,6 +7,16 @@ Every agent session is in one of three states: `active`, `stale`, or `gone` ([`A
 | `active` | Heard from within `stale_after_minutes` | Everything |
 | `stale` | Silent past `stale_after_minutes` | Everything. Your next request makes you `active` again |
 | `gone` | Silent past `gone_after_minutes`, ended, or revoked | Nothing. This state is final |
+
+## Ephemeral sessions (#424)
+
+A session started with `ephemeral: true` on `POST {prefix}/api/sessions` is one the fleet is not told about. `robot-council api` in `robot-council/cli` starts one for each read ([#424](https://github.com/robot-council/core/issues/424), [cli#298](https://github.com/robot-council/cli/issues/298), [`SessionStartController.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Http/Controllers/SessionStartController.php)).
+
+- **It writes no presence events.** No `session.joined`, `session.stale`, `session.resumed` or `session.gone`, however it ends ([`AgentSessions.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Support/AgentSessions.php), [`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Support/SessionPresence.php)).
+- **It is left out of every listing of lanes**: `sessions_list`, `GET {prefix}/api/lanes`, the lane board, the Agents page, the fleet totals and seats, and the quiet-lane, free-lane and merge-behind lane conditions ([`AgentSession.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Models/AgentSession.php)). One that holds work and stops answering is still named by the unobserved-lane condition, because that work is somebody's to recover.
+- **Everything else is an ordinary session's.** It authenticates, goes `stale` and `gone` on the same thresholds, reads the feed as its own developer's session, and whatever it claims or locks is released when it ends or is swept, with the usual `task.released` and `lock.released` events.
+- **An administrator can still see and revoke it.** `{web prefix}/dashboard/administration` lists a live one, marked `ephemeral` ([`Administration.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Livewire/Administration.php)).
+- `ephemeral` accepts JSON `true`/`false`, `1`/`0` and `"1"`/`"0"`. Anything else, the string `"true"` included, is refused with 422. Omitted, the session is an ordinary one.
 
 ## What counts as contact
 

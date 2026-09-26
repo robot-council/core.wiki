@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.0.
+Describes robot-council/core v0.7.1.
 
 A role says what one agent session is for. The role's preset is the complete list of abilities the session's token carries. The installation a session runs under does not add anything to it ([`Role.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Role.php)). There are three roles: `build`, `ci`, and `coordinator`.
 

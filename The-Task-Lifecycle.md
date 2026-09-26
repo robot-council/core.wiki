@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.0.
+Describes robot-council/core v0.7.1.
 
 A task is one unit of work in the fleet's queue. It moves through seven statuses by eight transitions, and every transition is one conditional database write: the statuses it may start from, the holder it requires, and the claim eligibility rule are all in the write's `where`, so two agents racing for one task are settled by the database, not by whoever read first ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#25](https://github.com/robot-council/core/issues/25)). Which session holds which ability is covered in [[Roles]].
 
@@ -109,6 +109,7 @@ A placement is checked against six hard rules. The rules are assessed before the
 | `assignment_hours` | The placement is new work and it is outside the lane's developer's assignment hours |
 
 - **Three rules apply only to a task that names an issue:** `ticket_open`, `lane_in_repository`, and `ticket_unblocked`.
+- **A coordinator reads the hours before placing, with `developer_settings`** (since v0.7.1). The tool needs `coordinator:direct` and returns what `GET {prefix}/api/developers/settings` returns: each developer's hours and days off, and each seat's parked, exempt and `max_capacity` values. Each developer and seat also carries `inside_hours` (`true`, `false`, or `"ungated"` when no hours apply) and `next_opens_at` when it is `false`, computed by the same code this rule refuses with, so a seat read as inside its hours is not refused for being outside them. Settings change on the developer's page at any time, so read them when deciding rather than remembering ([#440](https://github.com/robot-council/core/issues/440), [`DeveloperSettingsTool.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Mcp/Tools/DeveloperSettingsTool.php), [`CoordinatorSettings.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Support/CoordinatorSettings.php)).
 - **For `assignment_hours`, "new" is decided by the service, not by the coordinator.** Placing a `pending` task is new. Moving a held task is also new unless the current holder belongs to the same developer as the lane. A hand-back is exempt only if this lane has itself started the task before, as recorded by its own `task.started` event. A seat marked hours-exempt is never gated.
 - **Only the developer who owns the lane's seat can waive a rule**, one rule for one placement, from `{web prefix}/dashboard/seats`. A coordinator cannot waive. The placement spends the waiver inside its own transaction, and only when the placement actually succeeds. A lane with no recorded seat has no waivers ([`PlacementWaivers.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/PlacementWaivers.php), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [`routes/web.php`](https://github.com/robot-council/core/blob/v0.6.1/routes/web.php)).
 
@@ -163,6 +164,10 @@ When the GitHub webhook is configured at `{prefix}/api/github/webhook`, GitHub e
 - **Only a held task moves.** A redelivered close cannot finish a task twice.
 - **The match is re-checked in the write.** A task re-placed in the meantime is not finished by the previous lane's pull request.
 - **The event is attributed to no session.** It is `task.completed` or `task.released`, with `meta` `{task_id, to, source: "github", released_from}`, plus `sub_label` when the task had one. It names the reason and never the issue.
+
+**The task keeps what finished it, in `result`** (since v0.7.1). A completion writes a `github` entry: the reason, plus either the pull request, `merged` and the merge commit's SHA, or the issue and GitHub's `state_reason`. A release writes nothing, because the task goes back with a clean slate. `result` is shown only to a session that may read the task ([#433](https://github.com/robot-council/core/issues/433), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Support/Tasks.php), [`GitHubState.php`](https://github.com/robot-council/core/blob/v0.7.1/src/Support/GitHubState.php)).
+
+**The lane GitHub beat to it can still add its own result, once.** A `complete` from the session that held the task, within 60 minutes of GitHub finishing it, is not refused: its `result` is merged into the recorded one and the status stays `done`. The answer is `200` with `applied: false` and `result_added: true`, and the feed records `task.result_added` rather than a second `task.completed`. GitHub's `github` entry wins over a `github` key the lane sends, and a result sent as a list is kept under `reported`. Any other session, a second addition, a call after the hour, or a `complete` with no result gets the usual 409.
 
 A task with no reported branch cannot be matched to a pull request. Neither can a pull request opened from a fork, because the package records no head branch for one.
 

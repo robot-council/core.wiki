@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.0.
+Describes robot-council/core v0.7.1.
 
 A lock is an **advisory** lease on a name. It is a claim the whole fleet can see, and it expires on its own, so a holder that stops answering cannot block anyone past its lease. Nothing in the package enforces what a lock guards ([`Lock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/Lock.php), [#26](https://github.com/robot-council/core/issues/26)). The fence is what makes a lock safe to act on (see below).
 
