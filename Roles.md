@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.1.
+Describes robot-council/core v0.7.2.
 
 A role says what one agent session is for. The role's preset is the complete list of abilities the session's token carries. The installation a session runs under does not add anything to it ([`Role.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Role.php)). There are three roles: `build`, `ci`, and `coordinator`.
 
@@ -42,7 +42,7 @@ A withdrawal writes `session.role_withdrawn` (`session N withdrew its request fo
 
 ## How an administrator decides
 
-An administrator is a developer whose GitHub user ID is listed in `robot-council.access.admins` (`ROBOT_COUNCIL_ADMINS`). Pending requests appear on `{web prefix}/dashboard/administration` ([`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php), [`routes/web.php`](https://github.com/robot-council/core/blob/v0.6.1/routes/web.php), [`Administration.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Livewire/Administration.php), [`RoleRequests.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Support/RoleRequests.php)).
+An administrator is a developer whose GitHub user ID is listed in `robot-council.access.admins` (`ROBOT_COUNCIL_ADMINS`), or, since v0.7.2, added to the administrator list on `{web prefix}/dashboard/access`. That page adds to and removes from both allowlists; an entry from the environment is shown there as coming from configuration and cannot be removed there, so an administrator named in the environment can always get back in. Every change is recorded in the feed ([#406](https://github.com/robot-council/core/issues/406), [#407](https://github.com/robot-council/core/issues/407), [#408](https://github.com/robot-council/core/issues/408), [`Allowlist.php`](https://github.com/robot-council/core/blob/v0.7.2/src/Access/Allowlist.php), [`AccessLists.php`](https://github.com/robot-council/core/blob/v0.7.2/src/Livewire/AccessLists.php)). Pending requests appear on `{web prefix}/dashboard/administration` ([`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php), [`routes/web.php`](https://github.com/robot-council/core/blob/v0.6.1/routes/web.php), [`Administration.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Livewire/Administration.php), [`RoleRequests.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Support/RoleRequests.php)).
 
 | Action | Effect | Event |
 | --- | --- | --- |

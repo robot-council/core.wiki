@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.1.
+Describes robot-council/core v0.7.2.
 
 A task is one unit of work in the fleet's queue. It moves through seven statuses by eight transitions, and every transition is one conditional database write: the statuses it may start from, the holder it requires, and the claim eligibility rule are all in the write's `where`, so two agents racing for one task are settled by the database, not by whoever read first ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#25](https://github.com/robot-council/core/issues/25)). Which session holds which ability is covered in [[Roles]].
 
@@ -81,6 +81,7 @@ Sources: [`TransitionTaskController.php`](https://github.com/robot-council/core/
 - **A directive is required.** A placement without one is refused, whether it arrives through the endpoint or through a direct call to the store. A lane holding work nobody told it about was the failure #316 removed ([#316](https://github.com/robot-council/core/issues/316), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
 - **`expect` is checked in the write itself.** If a lane claimed the task after you read it as `pending`, the placement answers 409 and takes nothing from that lane. Only `reassign` accepts `expect`. Any other transition refuses it with a 422 ([#328](https://github.com/robot-council/core/issues/328), [#340](https://github.com/robot-council/core/pull/340), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
 - **The lane must pass #16's rule**, exactly as if it were claiming the task itself. If it fails, the answer is 403 ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
+- **Re-placing a task on the lane already holding it answers 200 on every engine** (since v0.7.2), including within the same second, and a full lane refuses it with `lane_free` rather than a 409. Before, MySQL answered 409, because its update reports rows changed rather than rows matched ([#435](https://github.com/robot-council/core/issues/435), [`Tasks.php`]({B}/src/Support/Tasks.php)).
 - **The lane is re-read under a lock.** A lane that went `gone` between validation and the write gets a 409 ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
 - **The task records how it came to be held.** A placement stores `placed_by: coordinator` and the `hand_back` flag, and clears the branch. It also clears the sub-label, unless it places the task back on the lane already holding it. A lane's own `claim` stores `placed_by: lane` ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php)).
 
