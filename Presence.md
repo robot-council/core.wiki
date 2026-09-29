@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.2.
+Describes robot-council/core v0.7.3.
 
 Every agent session is in one of three states: `active`, `stale`, or `gone` ([`AgentSessionStatus.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/AgentSessionStatus.php), [#24](https://github.com/robot-council/core/issues/24)). The state is decided from how long it has been since the session last made contact. Nothing asks your harness to keep a process running ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 
@@ -82,7 +82,7 @@ The session row itself is kept, so you can still see what the process was. `robo
 
 ## Revocation
 
-- **Revoking one session:** an administrator does this from `{web prefix}/dashboard/administration`. It makes the same conditional transition as a sweep, with reason `revoked` and the administrator recorded in `performed_by` ([`Administration.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Livewire/Administration.php), [`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
+- **Revoking one session:** an administrator does this from `{web prefix}/dashboard/administration`. That page lists every live session. Before v0.7.3 it listed only the first ten ([#470](https://github.com/robot-council/core/pull/470), [`Administration.php`](https://github.com/robot-council/core/blob/v0.7.3/src/Livewire/Administration.php)). It makes the same conditional transition as a sweep, with reason `revoked` and the administrator recorded in `performed_by` ([`Administration.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Livewire/Administration.php), [`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 - **Revoking an installation:** this sets `revoked_at`, writes `installation.revoked`, and deletes the installation's token and every token of its sessions. The session rows are left as they are. Any later request from one of those sessions gets 401, because every agent request re-checks that the installation is still usable ([`Installations.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Installations.php), [`EnsureAgentSession.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Middleware/EnsureAgentSession.php)).
 
 ## The watcher heartbeat
