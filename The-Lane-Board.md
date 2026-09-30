@@ -1,10 +1,11 @@
-Describes robot-council/core v0.7.4.
+Describes robot-council/core v0.7.5.
 
 The lane board at `{web prefix}/dashboard/lanes` groups the fleet's lanes by repository. Above the lanes it shows one meter per repository: that repository's open-issue count, and how far it has moved since the morning. This page covers the meters: what the number is, where it comes from, what "count unreadable" means, and how an operator sets up the GitHub App that supplies it. What a lane row shows (state, watcher, occupancy against capacity, *On what*) is in [[Presence]] and [[The Task Lifecycle]]. Since v0.7.0 a working lane lists every task it holds, each with its sub-label where it has one ([#409](https://github.com/robot-council/core/issues/409)).
 
 ## What a meter shows
 
 - **The count is open issues, with pull requests left out.** It is GitHub search's `total_count` for `repo:OWNER/NAME is:issue is:open` ([`GitHubApp.php`](https://github.com/robot-council/core/blob/v0.6.12/src/Support/GitHubApp.php)).
+- **A deployment can narrow it** with `robot-council.backlog.search_qualifiers` (`ROBOT_COUNCIL_BACKLOG_SEARCH_QUALIFIERS`, [#489](https://github.com/robot-council/core/pull/489)), which maps an owner or a repository to qualifiers appended to that query, such as `UAMS-Web=project:UAMS-Web/1` to count one GitHub Project's issues. A repository's entry replaces its owner's. Qualifiers that would widen or redefine the count (`repo:`, `org:`, `user:`, `is:`, `type:`, `state:`, `OR`, `AND`, `NOT`, parentheses) are refused: that repository stores no reading, and doctor fails.
 - **The line under it compares that count with 08:00 today**, in `robot-council.dashboard.timezone`. It reads *up N*, *down N*, *flat*, or *no baseline today*. A scheduled command takes each repository's baseline once local time passes 08:00, from the latest reading in the stale window before 08:00, which is 07:00 to 08:00 by default. With no reading in that window, no baseline is taken, and the meter reads *no baseline today* all day ([`TakeBacklogBaselineCommand.php`](https://github.com/robot-council/core/blob/v0.6.12/src/Console/TakeBacklogBaselineCommand.php), #339). Only *up* is colored, because up is the bad direction.
 - **A reading goes stale after `robot-council.backlog.stale_after_minutes`**, 60 by default. Past that, the meter reads **count unreadable** rather than showing the last number it had ([`Backlog.php`](https://github.com/robot-council/core/blob/v0.6.12/src/Support/Backlog.php)).
 

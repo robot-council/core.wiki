@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.4.
+Describes robot-council/core v0.7.5.
 
 A role says what one agent session is for. The role's preset is the complete list of abilities the session's token carries. The installation a session runs under does not add anything to it ([`Role.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Role.php)). There are three roles: `build`, `ci`, and `coordinator`.
 
@@ -71,6 +71,8 @@ To see other sessions' roles, call `sessions_list` or `GET {prefix}/api/lanes`. 
 ## The `ci` role and gates
 
 `ci` is for automated runs rather than a developer's agent. Today it carries exactly the same abilities as `build`. It exists so that giving CI different abilities later is a one-line change ([`Role.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Access/Role.php)).
+
+**The dashboard calls it "gate"** ([#502](https://github.com/robot-council/core/pull/502), [#512](https://github.com/robot-council/core/pull/512)). Since v0.7.5 the Agents, Administration, and change feed pages show the label; the stored role, the tools, and every event keep `ci`, so `events_read` still returns `session N asked to change from build to ci.` with `meta` `to: "ci"`. The change feed page relabels a role event on read, and only when its body is exactly the sentence its `meta` rebuilds.
 
 The one thing that depends on it now is gates. A gate is a session in the `ci` role that validates pull requests ([#336](https://github.com/robot-council/core/issues/336), [`GateRuns.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/GateRuns.php), [`GateRunTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/GateRunTool.php), [`GateRunController.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Controllers/GateRunController.php)):
 
