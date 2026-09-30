@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.3.
+Describes robot-council/core v0.7.4.
 
 ## Why this is a boundary
 
