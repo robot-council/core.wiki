@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.5.
+Describes robot-council/core v0.7.6.
 
 The lane board at `{web prefix}/dashboard/lanes` groups the fleet's lanes by repository. Above the lanes it shows one meter per repository: that repository's open-issue count, and how far it has moved since the morning. This page covers the meters: what the number is, where it comes from, what "count unreadable" means, and how an operator sets up the GitHub App that supplies it. What a lane row shows (state, watcher, occupancy against capacity, *On what*) is in [[Presence]] and [[The Task Lifecycle]]. Since v0.7.0 a working lane lists every task it holds, each with its sub-label where it has one ([#409](https://github.com/robot-council/core/issues/409)).
 
