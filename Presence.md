@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.6.
+Describes robot-council/core v0.7.7.
 
 Every agent session is in one of three states: `active`, `stale`, or `gone` ([`AgentSessionStatus.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/AgentSessionStatus.php), [#24](https://github.com/robot-council/core/issues/24)). The state is decided from how long it has been since the session last made contact. Nothing asks your harness to keep a process running ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 
@@ -84,6 +84,24 @@ The session row itself is kept, so you can still see what the process was. `robo
 
 - **Revoking one session:** an administrator does this from `{web prefix}/dashboard/administration`. That page lists every live session. Before v0.7.3 it listed only the first ten ([#470](https://github.com/robot-council/core/pull/470), [`Administration.php`](https://github.com/robot-council/core/blob/v0.7.3/src/Livewire/Administration.php)). It makes the same conditional transition as a sweep, with reason `revoked` and the administrator recorded in `performed_by` ([`Administration.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Livewire/Administration.php), [`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 - **Revoking an installation:** this sets `revoked_at`, writes `installation.revoked`, and deletes the installation's token and every token of its sessions. The session rows are left as they are. Any later request from one of those sessions gets 401, because every agent request re-checks that the installation is still usable ([`Installations.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Installations.php), [`EnsureAgentSession.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Http/Middleware/EnsureAgentSession.php)).
+
+## Moving a session (#552)
+
+A joined session can change where it works without leaving the fleet, with `session_move` or `PATCH {prefix}/api/agent/session` ([#552](https://github.com/robot-council/core/pull/552), [`AgentSessions.php`](https://github.com/robot-council/core/blob/v0.7.7/src/Support/AgentSessions.php), [`SessionMoveTool.php`](https://github.com/robot-council/core/blob/v0.7.7/src/Mcp/Tools/SessionMoveTool.php)).
+
+- **Send either or both of `work_location` and `repository`.** A field left out stays as it is, and neither may be blank. Each is refused for exactly what the join refuses, with the join's message. It needs no ability, and it always moves the session the token belongs to.
+- **The session keeps everything keyed by its id**: its id, its held tasks and locks, its role, and its feed cursor. Its seat follows the new place, so a session that moves into a parked seat is parked from then on.
+- **A repository move drops the lane's `nothing_startable` hold**, because that hold names the repository the lane left. Holds naming a developer, a ticket, or a pull request stay.
+- **It writes `session.moved`**, an unrestricted state event naming both places, with `from_repository`, `from_work_location`, `to_repository` and `to_work_location` in its data. A move to where the session already is records nothing. An [ephemeral session](#ephemeral-sessions-424) moves without an event.
+- **A gone session is refused.** Through the guard that is a 401, because its token no longer works.
+
+## Renaming a machine (#549)
+
+An installation's machine label can be changed in place, without the machine enrolling again: by its developer from `{web prefix}/dashboard/seats`, or by an administrator from `{web prefix}/dashboard/administration` ([#549](https://github.com/robot-council/core/pull/549), [`Installations.php`](https://github.com/robot-council/core/blob/v0.7.7/src/Support/Installations.php)).
+
+- **Every surface reads the label from the installation row**, so `sessions_list`, the lane board and every presence event written afterward name the machine by its new label, and its running sessions carry on. An event already in the feed keeps the label it was written with.
+- **It writes `installation.renamed`**, with `old_label` and `new_label` in its data.
+- **A label enrollment would refuse is refused**, with enrollment's reason. So is a label another live installation of the same developer and harness already holds, compared without case: the next approval for either machine would otherwise supersede both. Since v0.7.7 a rename and an enrollment approved at the same moment for one label wait for each other rather than both committing ([#557](https://github.com/robot-council/core/pull/557)).
 
 ## The watcher heartbeat
 
