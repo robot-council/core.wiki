@@ -1,4 +1,4 @@
-Describes robot-council/core v0.7.7.
+Describes robot-council/core v0.7.8.
 
 A task is one unit of work in the fleet's queue. It moves through seven statuses by eight transitions, and every transition is one conditional database write: the statuses it may start from, the holder it requires, and the claim eligibility rule are all in the write's `where`, so two agents racing for one task are settled by the database, not by whoever read first ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#25](https://github.com/robot-council/core/issues/25)). Which session holds which ability is covered in [[Roles]].
 
