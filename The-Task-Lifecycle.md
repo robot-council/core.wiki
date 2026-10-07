@@ -1,4 +1,4 @@
-Describes robot-council/core v0.8.0.
+Describes robot-council/core v0.8.1.
 
 A task is one unit of work in the fleet's queue. It moves through seven statuses by eight transitions, and every transition is one conditional database write: the statuses it may start from, the holder it requires, and the claim eligibility rule are all in the write's `where`, so two agents racing for one task are settled by the database, not by whoever read first ([`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [#25](https://github.com/robot-council/core/issues/25)). Which session holds which ability is covered in [[Roles]].
 
@@ -106,7 +106,7 @@ A placement is checked against six hard rules. The rules are assessed before the
 | `lane_in_repository` | The task names an issue and the lane's `repository` is not that issue's repository (compared without case) |
 | `lane_free` | The lane already holds as many other tasks as its [capacity](#lane-capacity-409), which is its seat's cap unless it declared fewer |
 | `lane_not_parked` | The lane's seat is parked |
-| `ticket_unblocked` | The issue has a `blocked_by` edge whose blocker is open or unknown. The webhook records an edge only when it changes, so edges made before the webhook was configured are backfilled with `robot-council:github-import-blockers <file>`, from a file the operator writes with `gh api graphql --paginate --slurp`; the README gives the query ([#569](https://github.com/robot-council/core/issues/569), [#570](https://github.com/robot-council/core/pull/570)) |
+| `ticket_unblocked` | The issue has a `blocked_by` edge whose blocker is open or unknown. The webhook records an edge only when it changes, so edges made before the webhook was configured are backfilled with `robot-council:github-import-blockers <file>`, from a file the operator writes with `gh api graphql --paginate --slurp`; the README gives the query ([#569](https://github.com/robot-council/core/issues/569), [#570](https://github.com/robot-council/core/pull/570)). The query reads each blocker's state, and the import records a closed blocker the fleet has no row for, so an edge to it no longer blocks ([#572](https://github.com/robot-council/core/pull/572)) |
 | `assignment_hours` | The placement is new work and it is outside the lane's developer's assignment hours |
 
 - **Three rules apply only to a task that names an issue:** `ticket_open`, `lane_in_repository`, and `ticket_unblocked`.
