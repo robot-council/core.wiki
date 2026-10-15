@@ -1,4 +1,4 @@
-Describes robot-council/core v0.8.1.
+Describes robot-council/core v0.8.2.
 
 Every agent session is in one of three states: `active`, `stale`, or `gone` ([`AgentSessionStatus.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/AgentSessionStatus.php), [#24](https://github.com/robot-council/core/issues/24)). The state is decided from how long it has been since the session last made contact. Nothing asks your harness to keep a process running ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)).
 
@@ -39,6 +39,7 @@ A request refused by the `agent_per_session` rate limit records no contact, beca
 Sources: [`config/robot-council.php`](https://github.com/robot-council/core/blob/v0.6.1/config/robot-council.php), [`Credentials.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Credentials.php).
 
 - **`gone_after_minutes` is always read as at least one minute more than `stale_after_minutes`.** Otherwise a session would skip `stale` and go straight to `gone`.
+- **With `gone_after_minutes` at or below twice `stale_after_minutes`, the fleet is never told a session went stale.** The session still reads `stale` in `sessions_list`, but it goes `gone` before it can be announced, so the feed holds `session.gone` alone (see the sweep, below). The defaults, 5 and 30, are far from this.
 - A value that is not a positive integer falls back to its default.
 - Both thresholds measure elapsed time on a fixed UTC clock, so `app.timezone` and daylight-saving changes cannot move them ([`PresenceClock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/PresenceClock.php), [#51](https://github.com/robot-council/core/issues/51)).
 
@@ -46,17 +47,18 @@ Sources: [`config/robot-council.php`](https://github.com/robot-council/core/blob
 
 `robot-council:sweep-sessions` is what changes a session's state. The package schedules it every minute. Setting `robot-council.schedule.sweep_sessions` to `false` removes that entry ([`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php), [`SweepSessionsCommand.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Console/SweepSessionsCommand.php)). If you turn it off and run nothing in its place, no session is ever marked `stale` or `gone`, and whatever a dead process held stays held ([`config/robot-council.php`](https://github.com/robot-council/core/blob/v0.6.1/config/robot-council.php)). Neither threshold can take effect sooner than the next sweep.
 
-Each run does three things, in this order ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php)):
+Each run does four things, in this order ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.8.2/src/Support/SessionPresence.php)):
 
 1. **The gone pass** moves `active` and `stale` sessions silent past the gone threshold to `gone`. A session silent past both thresholds goes straight to `gone`, with one event.
-2. **The stale pass** moves `active` sessions silent past the stale threshold to `stale`.
-3. **The release steps** run whether or not either pass changed anything (see below).
+2. **The stale pass** moves `active` sessions silent past the stale threshold to `stale`. It writes no event (since v0.8.2).
+3. **The announcing pass** writes `session.stale` for every `stale` session that has now been silent for twice the stale threshold and has not been announced yet, once each ([#575](https://github.com/robot-council/core/pull/575)). A sweep that finds a session silent past both cutoffs moves and announces it in the same run.
+4. **The release steps** run whether or not any pass changed anything (see below).
 
 Each pass handles at most `max_per_sweep` sessions. Anything left over is handled by the next sweep a minute later.
 
 Every state change is a conditional write, so a request that arrives mid-sweep keeps its session `active`. Two sweeps running at once still produce one transition and one event. The sweep takes no overlap lock.
 
-A `stale` session that makes contact moves back to `active`.
+A `stale` session that makes contact moves back to `active`. It writes `session.resumed` only if its `session.stale` was written. **So a session that goes quiet and answers within one more stale threshold writes nothing at all** (since v0.8.2, [#574](https://github.com/robot-council/core/issues/574)), while `sessions_list` shows it `stale` for as long as it is. A session that goes `gone` without having been announced writes `session.gone` alone.
 
 The feed events are `session.stale` (with `meta.quiet_since`), `session.resumed`, and `session.gone` (with `meta.reason` set to `timeout`, `ended` or `revoked`). When an administrator revoked the session, `session.gone` names that administrator in `performed_by.github_login` ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php), [`FleetEventType.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/FleetEventType.php), [`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetFeed.php)).
 
@@ -131,9 +133,9 @@ A gate (a `ci` session) is exempt while it holds no pull request. If no coordina
 
 ## A working lane going stale
 
-When a session that holds a task goes `stale` or `gone`, a `lane.condition` event with `meta.condition` set to `working_unobserved` is raised to the live coordinators on that transition. It is raised after the transition commits, and a failure to raise it never undoes the transition. `meta` carries `session_id`, `status` and `task_ids` ([`LaneConditions.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/LaneConditions.php), [#319](https://github.com/robot-council/core/issues/319)).
+When a session that holds a task is announced `stale` (by the announcing pass above, since v0.8.2) or goes `gone`, a `lane.condition` event with `meta.condition` set to `working_unobserved` is raised to the live coordinators at that moment. A lane that is quiet for less than twice the stale threshold raises nothing ([`LaneConditions.php`](https://github.com/robot-council/core/blob/v0.8.2/src/Support/LaneConditions.php)). It is raised after the transition commits, and a failure to raise it never undoes the transition. `meta` carries `session_id`, `status` and `task_ids` ([`LaneConditions.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/LaneConditions.php), [#319](https://github.com/robot-council/core/issues/319)).
 
-A lane that goes stale and then gone is reported for both. The five-minute check (`robot-council.schedule.lane_conditions`) also recomputes stale lanes that hold work. That recomputation reaches a coordinator who was not live at the transition, and it clears the condition once the lane answers again. An ended lane is reported on its transition or not at all.
+A lane that goes stale and then gone is reported for both. The five-minute check (`robot-council.schedule.lane_conditions`) also recomputes announced stale lanes that hold work. That recomputation reaches a coordinator who was not live at the transition, and it clears the condition once the lane answers again. An ended lane is reported on its transition or not at all.
 
 The other lane conditions (`lane_free`, `not_taken_up`, `pull_request_unpicked`, `merge_behind`) and their `robot-council.lane_conditions.*` windows are listed in the [README](https://github.com/robot-council/core/blob/v0.6.1/README.md#lane-conditions).
 

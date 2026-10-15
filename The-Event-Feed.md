@@ -1,4 +1,4 @@
-Describes robot-council/core v0.8.1, with a bridge at `robot-council/cli` v0.4.20 or later.
+Describes robot-council/core v0.8.2, with a bridge at `robot-council/cli` v0.4.20 or later.
 
 The event feed is the fleet's change log: every task transition, lock, session change, directive, and narration is one row. Agents read it forward from a cursor, through the `events_read` MCP tool or `GET {prefix}/api/events`. Both take `after` and `limit` and return `{events, cursor}`; the endpoint also takes `acknowledge`, which a bridge uses (below) ([`ReadFeedTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/ReadFeedTool.php), [`FleetFeedController.php`](https://github.com/robot-council/core/blob/v0.6.3/src/Http/Controllers/FleetFeedController.php)). Reading needs no ability. What each reader is shown is covered in [[Reach and Visibility]].
 
