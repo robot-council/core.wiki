@@ -41,7 +41,7 @@ Sources: [`config/robot-council.php`](https://github.com/robot-council/core/blob
 - **`gone_after_minutes` is always read as at least one minute more than `stale_after_minutes`.** Otherwise a session would skip `stale` and go straight to `gone`.
 - **With `gone_after_minutes` at or below twice `stale_after_minutes`, the fleet is never told a session went stale.** The session still reads `stale` in `sessions_list`, but it goes `gone` before it can be announced, so the feed holds `session.gone` alone (see the sweep, below). The defaults, 5 and 30, are far from this.
 - A value that is not a positive integer falls back to its default.
-- Both thresholds measure elapsed time on a fixed UTC clock, so `app.timezone` and daylight-saving changes cannot move them ([`PresenceClock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/PresenceClock.php), [#51](https://github.com/robot-council/core/issues/51)).
+- Both thresholds measure elapsed time on a fixed UTC clock, so `app.timezone` and daylight-saving changes cannot move them, and neither can they move a lock's lease (since [#149](https://github.com/robot-council/core/issues/149)) or a device code's lifetime (since [#160](https://github.com/robot-council/core/issues/160)). Upgrading a host that is not on UTC reinterprets its existing lock rows once; the note on `Models\Lock` describes it. What `robot-council:doctor` still asks about is a token's expiry alone, which Sanctum compares against the application's clock rather than this package's, so moving only this side would introduce the mismatch rather than remove it ([`PresenceClock.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/PresenceClock.php), [#51](https://github.com/robot-council/core/issues/51)).
 
 ## The sweep
 
@@ -71,7 +71,17 @@ The feed events are `session.stale` (with `meta.quiet_since`), `session.resumed`
 
 The package does not release tasks and locks from a `SessionGone` listener. It does it in release steps that run at the end of every sweep, and each step looks for work still held by any `gone` session. A missed signal therefore costs at most one sweep interval, or a few when more than `max_per_sweep` tasks or locks are waiting. Every step runs even if an earlier one throws ([`SessionReleases.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionReleases.php), [`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php)).
 
-The session row itself is kept, so you can still see what the process was. `robot-council:prune-sessions` deletes `gone` rows older than `retention.sessions_days` (default `30`), but never a row that still holds a task or a live lock ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php), [#113](https://github.com/robot-council/core/issues/113)).
+The session row itself is kept, so you can still see what the process was. How long it is kept, and why a row that still holds a task or a live lock is never deleted, is in [[Retention]] ([`SessionPresence.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/SessionPresence.php), [#113](https://github.com/robot-council/core/issues/113)).
+
+**Listen to `SessionGone` from a queued listener.** Laravel runs an after-commit callback outside any try/catch, so a synchronous listener that throws escapes the transaction that ended the session with the row already written.
+
+A host that releases its own resources when a session goes registers a step on the sweep, which runs on every sweep rather than once per session. A per-session signal can be missed, and a scheduled sweep cannot:
+
+```php
+$this->app->make(RobotCouncil\Support\SessionReleases::class)->register(function (): void {
+    // release whatever a session that has gone was holding
+});
+```
 
 ## Ending a session yourself
 
@@ -137,7 +147,7 @@ When a session that holds a task is announced `stale` (by the announcing pass ab
 
 A lane that goes stale and then gone is reported for both. The five-minute check (`robot-council.schedule.lane_conditions`) also recomputes announced stale lanes that hold work. That recomputation reaches a coordinator who was not live at the transition, and it clears the condition once the lane answers again. An ended lane is reported on its transition or not at all.
 
-The other lane conditions (`lane_free`, `not_taken_up`, `pull_request_unpicked`, `merge_behind`) and their `robot-council.lane_conditions.*` windows are listed in the [README](https://github.com/robot-council/core/blob/v0.6.1/README.md#lane-conditions).
+The other lane conditions (`lane_free`, `not_taken_up`, `pull_request_unpicked`, `merge_behind`) and their `robot-council.lane_conditions.*` windows are listed in [[Placing Work]].
 
 ## Who is present now
 

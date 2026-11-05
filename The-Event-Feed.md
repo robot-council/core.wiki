@@ -43,6 +43,8 @@ The session has one stored position, and it is the agent's: where its no-argumen
 
 A placement's directive also names the `after` that reads its `placement.instruction` back. That read is an acknowledgement through `instruction_id - 1`, so it skips any unread event before the instruction. If you might be behind, read forward from your own last cursor instead.
 
+**Recovering the stored position.** `POST sessions/{id}/renew` and `GET agent/session` both state the current position, so a restarted process reads it back instead of choosing between replaying the feed from `0` and starting a new session.
+
 ## Short and empty pages
 
 A page is a window of ids, not a count of results. The server examines at most 1,000 ids after your cursor (`FleetFeed::EXAMINE_CAP`). Of those, it returns up to `limit` that you may see: `limit` caps the events returned, not the ids examined ([`FleetFeed.php`](https://github.com/robot-council/core/blob/v0.6.14/src/Support/FleetFeed.php), [#62](https://github.com/robot-council/core/issues/62), [#365](https://github.com/robot-council/core/issues/365)). The cursor it returns depends on the page:
@@ -65,10 +67,14 @@ A page is a window of ids, not a count of results. The server examines at most 1
 
 A scheduled command deletes events older than `robot-council.retention.events_days` ([#47](https://github.com/robot-council/core/issues/47), [`config/robot-council.php`](https://github.com/robot-council/core/blob/v0.6.1/config/robot-council.php), [`RobotCouncilServiceProvider.php`](https://github.com/robot-council/core/blob/v0.6.1/src/RobotCouncilServiceProvider.php)).
 
-- **Retention period:** 30 days by default, set by `ROBOT_COUNCIL_EVENT_RETENTION_DAYS`. `0` keeps the feed forever.
+- **Retention period:** see [[Retention]].
 - **Schedule:** daily at 03:10. Turn it off with `robot-council.schedule.prune_events`.
 - **Batching:** each run deletes in batches of 1,000 rows, at most 50 batches. Whatever it does not reach, the next run deletes ([`FleetEvents.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetEvents.php)).
 
 A cursor that points into a deleted range still works, because a cursor is a number, not a row ([`FleetEvents.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/FleetEvents.php)).
 
 **Pruning is why presence cannot be rebuilt from events.** A long-lived session's `session.joined` row can be deleted while the session is still live. `sessions_list` and `GET {prefix}/api/lanes` read the session table and do not have that gap ([#325](https://github.com/robot-council/core/issues/325)).
+
+## Mirroring to Slack
+
+Each event can also be posted to Slack for people to read. That is a one-way mirror and decides nothing; see [[Mirroring to Slack]].
