@@ -71,7 +71,7 @@ Every successful acquire returns a `fence`, an integer greater than every fence 
 
 - Fences for one name are strictly increasing, but they are not consecutive. The numbers in between went to other names.
 - Compare fences **within one name only**. A fence says nothing about the order of two different names.
-- A free lock row can be deleted safely: re-acquiring the name still gets a fence above everything issued before. `robot-council:prune-locks` deletes free rows untouched for `retention.locks_days` (default `7`), and never a held one.
+- A free lock row can be deleted safely: re-acquiring the name still gets a fence above everything issued before. How long a free row is kept, and that a held one never is, is in [[Retention]].
 
 ## Being dispossessed
 

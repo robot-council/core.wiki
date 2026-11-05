@@ -52,6 +52,14 @@ Source: [`TaskTransition.php`](https://github.com/robot-council/core/blob/v0.6.1
 
 Source: [`Outcome.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Outcome.php), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php). The MCP tools return every refusal as an error result rather than a structured success ([`TaskTransitionTool.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Mcp/Tools/TaskTransitionTool.php)).
 
+## Reading the queue and naming an issue
+
+`GET {prefix}/api/tasks?status=pending&after_priority=9&after_id=41` returns the queue, most urgent first.
+
+**Read the queue with the cursor, not with the first page.** A page is bounded and nothing prunes the table, so a reader that asks once sees the top of the queue and nothing else. Pass the `cursor` back as `after_priority` and `after_id`; it is `null` on the last page.
+
+A task may name the GitHub issue it is for when it is filed, as `issue: "owner/name#N"`. A bare `#N` is refused, because the same number exists in every tracker.
+
 ## Who may claim a task (#16)
 
 A session may claim a task only if one of these is true ([#16](https://github.com/robot-council/core/issues/16), [`Task.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Models/Task.php)):
@@ -180,6 +188,4 @@ A held task whose session has gone, or whose holder no longer exists, is release
 
 ## Lane holds
 
-A coordinator can record why an idle lane is held with `lane_hold`, and lift it with `lane_clear_hold` (`POST` and `DELETE {prefix}/api/lanes/{session}/hold`, both needing `coordinator:direct`). A lane that holds a task cannot be held. A `claim` or a `reassign` that gives a lane a task deletes that lane's hold in the same transaction ([#334](https://github.com/robot-council/core/issues/334), [`LaneHolds.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/LaneHolds.php), [`Tasks.php`](https://github.com/robot-council/core/blob/v0.6.1/src/Support/Tasks.php), [`routes/api.php`](https://github.com/robot-council/core/blob/v0.6.1/routes/api.php)).
-
-**A lane with nothing startable is idle, not blocked** (since v0.7.3). The reason `nothing_startable` says the lane's repository has no work it can take. Its party is that repository, named as `owner/name`, and it must be the lane's own repository, compared without case. A lane with no repository cannot be held for this reason. The lane board shows such a lane as **Idle**, reading "Nothing startable in `owner/name`", where every other reason shows it as **Blocked** ([#471](https://github.com/robot-council/core/issues/471), [`HoldReason.php`](https://github.com/robot-council/core/blob/v0.7.3/src/Models/HoldReason.php), [`LaneHolds.php`](https://github.com/robot-council/core/blob/v0.7.3/src/Support/LaneHolds.php), [`LaneBoard.php`](https://github.com/robot-council/core/blob/v0.7.3/src/Support/LaneBoard.php)). **Lift every `nothing_startable` hold before rolling back past v0.7.3**, because earlier versions don't know that reason. Since v0.7.7 a session that moves to another repository with `session_move` drops its lane's `nothing_startable` hold ([#552](https://github.com/robot-council/core/pull/552), see [[Presence]]).
+Recording why an idle lane is held, the fixed set of reasons, and what a hold does to a placement are in [[Placing Work]].

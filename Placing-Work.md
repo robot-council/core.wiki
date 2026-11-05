@@ -78,4 +78,10 @@ each for one kind of party, and free text is refused:
 - **`nothing_startable` is not a block.** The board shows such a lane as `Idle`, reading "Nothing
   startable in `owner/name`", because placing any task lifts the hold and the lane takes it at once
   (#471). It still counts as a stated hold, so `lane.free` is not raised for it. Any other
-  repository, or a lane that names none, is refused.
+  repository, or a lane that names none, is refused. A lane with no repository cannot be held for this
+  reason. The party must be the lane's own repository, compared without case. **Lift every
+  `nothing_startable` hold before rolling back past v0.7.3**, because earlier versions do not know
+  that reason. Since v0.7.7 a session that moves to another repository with `session_move` drops its
+  lane's `nothing_startable` hold (#552, see [[Presence]]).
+- A `claim` or a `reassign` that gives a lane a task deletes that lane's hold in the same transaction
+  (#334).
